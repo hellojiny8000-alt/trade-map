@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세계 무역 항로 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sea:#cfe6ee;
+  --sea-line:#b3d3df;
+  --land:#e3ebc9;
+  --land-line:#b7c696;
+  --navy:#0f3d56;
+  --navy-2:#1c5878;
+  --ink:#16303f;
+  --muted:#5d7684;
+  --panel:#f5f9fb;
+  --card:#ffffff;
+  --line:#d5e2e9;
+  --coral:#e8553d;
+  --sun:#f2b632;
+  --ok:#1f9d74;
+  --font-head:'Jua','Gowun Dodum','Malgun Gothic','Apple SD Gothic Neo',sans-serif;
+  --font-body:'Gowun Dodum','Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--font-body);color:var(--ink);background:var(--panel);font-size:16px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+
+/* header */
+header{grid-column:1 / -1;background:var(--navy);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 20px;flex-wrap:wrap}
+header h1{font-family:var(--font-head);font-weight:400;font-size:26px;margin:0;letter-spacing:.01em}
+header .sub{font-size:14px;color:#bcd6e3;margin:0}
+.head-right{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:4px 12px;font-size:14px;background:rgba(255,255,255,.12)}
+.dot{width:9px;height:9px;border-radius:50%;background:#9ab}
+.pill.online .dot{background:#4fe0a8}
+.pill.offline .dot{background:#ff8a76}
+.pill.demo .dot{background:var(--sun)}
+.pill button{all:unset;cursor:pointer}
+.teacher-btn{background:transparent;border:1px solid rgba(255,255,255,.35);color:#dbe9f0;border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer}
+.teacher-btn:hover{background:rgba(255,255,255,.12)}
+.teacher-btn.on{background:var(--sun);color:#3a2a00;border-color:var(--sun)}
+
+/* map */
+.map-wrap{position:relative;background:var(--sea);min-height:0;overflow:hidden}
+#map{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#map:active{cursor:grabbing}
+.sea{fill:var(--sea)}
+.grat{fill:none;stroke:var(--sea-line);stroke-width:.5}
+.land{fill:var(--land);stroke:var(--land-line);stroke-width:.4}
+.sphere-edge{fill:none;stroke:var(--sea-line);stroke-width:1}
+
+.route{fill:none;stroke-linecap:round;opacity:.9;transition:opacity .2s}
+.route.dim{opacity:.18}
+.route.active{opacity:1}
+.route.hover{opacity:1}
+.hit{fill:none;stroke:transparent;cursor:pointer;pointer-events:stroke}
+.route.draw{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.5s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+.node{fill:#fff;stroke:var(--navy);cursor:pointer}
+.node.active{fill:var(--sun)}
+.node.dim{opacity:.35}
+.lbl{font-family:var(--font-head);fill:var(--navy);paint-order:stroke;stroke:rgba(255,255,255,.9);stroke-linejoin:round;pointer-events:none}
+.lbl.dim{opacity:.35}
+.preview-dot{fill:var(--coral);fill-opacity:.25;stroke:var(--coral)}
+.preview-line{fill:none;stroke:var(--coral);stroke-dasharray:6 5}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{fill-opacity:.55}}
+
+.zoom-ctl{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.zoom-ctl button{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:20px;cursor:pointer;color:var(--navy)}
+.zoom-ctl button:hover{background:#eef6fa}
+.hint{position:absolute;left:12px;bottom:12px;max-width:60%;background:rgba(255,255,255,.88);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--muted)}
+.map-msg{position:absolute;top:12px;left:12px;background:#fff3cd;border:1px solid #f0d98a;color:#6b5400;border-radius:10px;padding:6px 12px;font-size:14px;display:none}
+
+/* panel */
+aside{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--line);background:#fff}
+.tab{flex:1;border:0;background:transparent;padding:12px 8px;font-family:var(--font-head);font-size:18px;cursor:pointer;color:var(--muted);border-bottom:3px solid transparent}
+.tab[aria-selected="true"]{color:var(--navy);border-bottom-color:var(--coral)}
+#panelBody{flex:1;overflow-y:auto;padding:16px}
+.notice{background:#fff7dc;border:1px solid #f0d98a;border-radius:10px;padding:8px 12px;font-size:14px;color:#6b5400;margin-bottom:12px}
+h2{font-family:var(--font-head);font-weight:400;font-size:22px;margin:0 0 4px;color:var(--navy)}
+.small{font-size:14px;color:var(--muted);margin:0 0 12px}
+.progress{height:8px;background:var(--line);border-radius:999px;overflow:hidden;margin:6px 0 14px}
+.progress > i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .5s}
+
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.row:hover{border-color:var(--navy-2)}
+.swatch{flex:none;width:6px;align-self:stretch;border-radius:3px}
+.row .t{font-family:var(--font-head);font-size:18px;line-height:1.3}
+.row .s{font-size:13px;color:var(--muted)}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;color:var(--muted)}
+
+.back{border:0;background:transparent;color:var(--navy-2);cursor:pointer;padding:0;margin-bottom:10px;font-size:15px}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.entry .who{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-family:var(--font-head);font-size:17px;color:var(--navy)}
+.entry .who span{font-family:var(--font-body);font-size:13px;color:var(--muted)}
+.flow{margin:8px 0}
+.flow .h{font-size:14px;color:var(--muted);margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#e8f2f7;border-radius:999px;padding:2px 12px;font-size:15px}
+.chip.b{background:#fdeee9}
+.reason{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);white-space:pre-wrap;word-break:break-word}
+.del{border:1px solid #e9b9b0;background:#fff;color:#b3361f;border-radius:8px;padding:2px 10px;font-size:13px;cursor:pointer}
+.del:hover{background:#fdeee9}
+
+form label{display:block;font-family:var(--font-head);font-size:17px;margin:14px 0 4px;color:var(--navy)}
+form .hint2{font-family:var(--font-body);font-size:13px;color:var(--muted);margin:-2px 0 4px}
+input[type=text],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff}
+input[type=text]:focus,select:focus,textarea:focus{border-color:var(--navy-2);outline:none;box-shadow:0 0 0 3px rgba(28,88,120,.18)}
+textarea{min-height:92px;resize:vertical}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+.pair .x{font-size:20px;color:var(--muted)}
+.submit{width:100%;margin-top:18px;border:0;border-radius:12px;background:var(--coral);color:#fff;font-family:var(--font-head);font-size:20px;padding:12px;cursor:pointer}
+.submit:hover{background:#d4452f}
+.err{background:#fdeee9;border:1px solid #efb5a8;color:#8f2a17;border-radius:10px;padding:8px 12px;margin-top:12px;font-size:14px}
+
+#toast{position:fixed;left:50%;top:70px;transform:translate(-50%,-12px);background:var(--navy);color:#fff;border-radius:12px;padding:10px 18px;box-shadow:0 6px 20px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 44vh minmax(0,1fr)}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  header h1{font-size:22px}
+  header .sub{display:none}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .route.draw{animation:none;stroke-dasharray:none;stroke-dashoffset:0}
+  .pulse{animation:none}
+  #toast{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>세계 무역 항로 지도</h1>
+      <p class="sub">6학년 사회 · 나라 간의 무역 · 우리 반이 함께 만들어요</p>
+    </div>
+    <div class="head-right">
+      <span class="pill" id="count">조사 완료 0 / 21명</span>
+      <span class="pill demo" id="status"><i class="dot"></i><span>연결 확인 중</span></span>
+      <button class="teacher-btn" id="teacherBtn" type="button">교사용</button>
+    </div>
+  </header>
+
+  <main class="map-wrap">
+    <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet" role="img" aria-label="세계지도와 나라 사이의 무역 항로"></svg>
+    <div class="map-msg" id="mapMsg">세계지도 파일을 불러오지 못했어요. 나라 점과 항로는 그대로 사용할 수 있어요.</div>
+    <div class="hint">선이나 나라 점을 눌러 보세요. 드래그로 이동하고 + − 버튼으로 확대해요.</div>
+    <div class="zoom-ctl">
+      <button type="button" id="zin" aria-label="확대">+</button>
+      <button type="button" id="zout" aria-label="축소">−</button>
+      <button type="button" id="zreset" aria-label="처음 크기로" style="font-size:15px">⟲</button>
+    </div>
+  </main>
+
+  <aside>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabList" aria-selected="true">조사 목록</button>
+      <button class="tab" role="tab" id="tabForm" aria-selected="false">내 조사 등록</button>
+    </div>
+    <div id="panelBody"></div>
+  </aside>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* =====================================================
+   선생님이 바꿀 곳 (설정)
+   Firebase 콘솔에서 만든 Realtime Database 값을 붙여 넣으세요.
+   databaseURL 이 비어 있으면 '체험 모드'(이 컴퓨터에서만 저장)로 동작합니다.
+   ===================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyA0Q448Qv_Y9BThvW-ug8DJm5g4JgGJns0",
+  authDomain: "trade-map-ab449.firebaseapp.com",
+  databaseURL: "https://trade-map-ab449-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "trade-map-ab449",
+  storageBucket: "trade-map-ab449.firebasestorage.app",
+  messagingSenderId: "132684630702",
+  appId: "1:132684630702:web:bf4e0e4b3eac781fa23b3f",
+};
+const CLASS_SIZE = 21;                 // 우리 반 학생 수
+const TEACHER_PASSWORD = "jimin"; // 교사용 모드 비밀번호 (꼭 바꾸세요)
+
+/* ---------- 나라 데이터: [이름, 위도, 경도, 대륙] ---------- */
+const CONT = {as:'아시아', eu:'유럽', af:'아프리카', na:'북중미', sa:'남미', oc:'오세아니아'};
+const COUNTRY_LIST = [
+ ['대한민국',36.5,127.8,'as'],['일본',36.2,138.3,'as'],['중국',35.0,103.8,'as'],['북한',40.0,127.0,'as'],['몽골',46.9,103.8,'as'],
+ ['대만',23.7,121.0,'as'],['베트남',14.1,108.3,'as'],['태국',15.9,100.9,'as'],['말레이시아',4.2,102.0,'as'],['싱가포르',1.35,103.8,'as'],
+ ['인도네시아',-2.5,118.0,'as'],['필리핀',12.9,121.8,'as'],['인도',21.0,78.0,'as'],['파키스탄',30.4,69.3,'as'],['방글라데시',23.7,90.4,'as'],
+ ['스리랑카',7.9,80.8,'as'],['네팔',28.4,84.1,'as'],['미얀마',21.9,95.9,'as'],['캄보디아',12.6,104.9,'as'],['라오스',19.9,102.5,'as'],
+ ['브루나이',4.5,114.7,'as'],['카자흐스탄',48.0,66.9,'as'],['우즈베키스탄',41.4,64.6,'as'],['이란',32.4,53.7,'as'],['이라크',33.2,43.7,'as'],
+ ['사우디아라비아',23.9,45.1,'as'],['아랍에미리트',23.4,53.8,'as'],['카타르',25.35,51.2,'as'],['쿠웨이트',29.3,47.5,'as'],['오만',21.5,55.9,'as'],
+ ['이스라엘',31.0,34.9,'as'],['튀르키예',39.0,35.2,'as'],
+ ['영국',54.0,-2.0,'eu'],['프랑스',46.6,2.2,'eu'],['독일',51.2,10.4,'eu'],['이탈리아',41.9,12.6,'eu'],['스페인',40.5,-3.7,'eu'],
+ ['포르투갈',39.4,-8.2,'eu'],['네덜란드',52.1,5.3,'eu'],['벨기에',50.5,4.5,'eu'],['스위스',46.8,8.2,'eu'],['오스트리아',47.5,14.5,'eu'],
+ ['스웨덴',60.1,18.6,'eu'],['노르웨이',60.5,8.5,'eu'],['핀란드',61.9,25.7,'eu'],['덴마크',56.3,9.5,'eu'],['폴란드',51.9,19.1,'eu'],
+ ['체코',49.8,15.5,'eu'],['헝가리',47.2,19.5,'eu'],['그리스',39.1,21.8,'eu'],['러시아',58.0,60.0,'eu'],['우크라이나',48.4,31.2,'eu'],
+ ['루마니아',45.9,25.0,'eu'],['아일랜드',53.4,-8.0,'eu'],['아이슬란드',64.9,-18.0,'eu'],
+ ['이집트',26.8,30.8,'af'],['남아프리카공화국',-29.0,24.0,'af'],['나이지리아',9.1,8.7,'af'],['케냐',0.0,38.0,'af'],['에티오피아',9.1,40.5,'af'],
+ ['모로코',31.8,-7.1,'af'],['알제리',28.0,2.6,'af'],['가나',7.9,-1.0,'af'],['탄자니아',-6.4,34.9,'af'],['앙골라',-11.2,17.9,'af'],
+ ['콩고민주공화국',-2.9,23.7,'af'],['리비아',26.3,17.2,'af'],['튀니지',33.9,9.5,'af'],['세네갈',14.5,-14.5,'af'],['코트디부아르',7.5,-5.5,'af'],
+ ['우간다',1.4,32.3,'af'],['수단',15.0,30.0,'af'],['모잠비크',-18.7,35.5,'af'],['마다가스카르',-18.8,46.9,'af'],
+ ['미국',39.8,-98.6,'na'],['캐나다',56.1,-106.3,'na'],['멕시코',23.6,-102.5,'na'],['쿠바',21.5,-79.5,'na'],['파나마',8.5,-80.0,'na'],
+ ['코스타리카',9.7,-84.0,'na'],['과테말라',15.5,-90.3,'na'],['자메이카',18.1,-77.3,'na'],['도미니카공화국',18.7,-70.2,'na'],['온두라스',14.8,-86.6,'na'],
+ ['브라질',-10.8,-52.9,'sa'],['아르헨티나',-34.0,-64.0,'sa'],['칠레',-35.7,-71.5,'sa'],['페루',-9.2,-75.0,'sa'],['콜롬비아',4.6,-74.3,'sa'],
+ ['베네수엘라',7.0,-66.0,'sa'],['에콰도르',-1.8,-78.2,'sa'],['볼리비아',-16.3,-63.6,'sa'],['파라과이',-23.4,-58.4,'sa'],['우루과이',-32.5,-55.8,'sa'],
+ ['호주',-25.3,133.8,'oc'],['뉴질랜드',-41.0,174.0,'oc'],['파푸아뉴기니',-6.3,143.9,'oc'],['피지',-17.7,178.1,'oc']
+];
+const C = {};
+COUNTRY_LIST.forEach(([name,lat,lon,cont]) => C[name] = {name,lat,lon,cont});
+
+const PALETTE = ['#e8553d','#2a7fba','#7b5cc4','#1f9d74','#e08a1e','#c8398f','#3d5a80','#0e9aa7'];
+function colorFor(key){
+  let h = 0;
+  for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETTE[h % PALETTE.length];
+}
+
+/* ---------- 작은 도우미 ---------- */
+const ls = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+};
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})){
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  kids.flat().forEach(c => { if (c == null || c === false) return; e.append(c.nodeType ? c : document.createTextNode(c)); });
+  return e;
+}
+const $ = id => document.getElementById(id);
+let toastTimer;
+function toast(msg){
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+}
+function fmtDate(ts){
+  if (!ts) return '';
+  return new Date(ts).toLocaleDateString('ko-KR', {month:'long', day:'numeric'});
+}
+function chips(text, cls){
+  const items = String(text || '').split(/[,，、\n]/).map(s => s.trim()).filter(Boolean);
+  if (!items.length) return h('span', {class:'small'}, '적지 않았어요');
+  return h('div', {class:'chips'}, items.map(i => h('span', {class:'chip ' + (cls || '')}, i)));
+}
+
+/* ---------- 데이터 저장소 (Firebase 또는 체험 모드) ---------- */
+function setStatus(kind, text){
+  const s = $('status');
+  s.className = 'pill ' + kind;
+  s.querySelector('span').textContent = text;
+}
+let store;
+const firebaseReady = !!(FIREBASE_CONFIG.databaseURL && window.firebase);
+
+if (firebaseReady){
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const db = firebase.database();
+    const ref = db.ref('trades');
+    db.ref('.info/connected').on('value', snap => {
+      if (snap.val()) setStatus('online', '실시간 연결됨');
+      else setStatus('offline', '연결이 끊겼어요');
+    });
+    store = {
+      mode: 'online',
+      listen(cb){
+        ref.on('value', snap => {
+          const v = snap.val() || {};
+          cb(Object.entries(v).map(([id, t]) => Object.assign({id}, t)));
+        }, err => {
+          setStatus('offline', '권한 오류');
+          toast('데이터베이스 읽기 권한을 확인해 주세요.');
+          console.error(err);
+        });
+      },
+      add(t){ const r = ref.push(); r.set(t).catch(e => { toast('저장하지 못했어요. 인터넷과 권한을 확인해 주세요.'); console.error(e); }); return r.key; },
+      remove(id){ return ref.child(id).remove(); }
+    };
+  } catch (e){
+    console.error(e);
+  }
+}
+if (!store){
+  const LKEY = 'trade-map-demo';
+  let cbLocal = null;
+  const load = () => { try { return JSON.parse(localStorage.getItem(LKEY) || '[]'); } catch(e){ return []; } };
+  const save = list => ls.set(LKEY, JSON.stringify(list));
+  setStatus('demo', '체험 모드');
+  store = {
+    mode: 'demo',
+    listen(cb){
+      cbLocal = cb;
+      cb(load());
+      window.addEventListener('storage', ev => { if (ev.key === LKEY) cb(load()); });
+    },
+    add(t){
+      const id = 'd' + Date.now() + Math.random().toString(36).slice(2, 6);
+      const list = load(); list.push(Object.assign({id}, t)); save(list);
+      cbLocal && cbLocal(list);
+      return id;
+    },
+    remove(id){
+      const list = load().filter(t => t.id !== id); save(list);
+      cbLocal && cbLocal(list);
+      return Promise.resolve();
+    }
+  };
+}
+
+/* ---------- 상태 ---------- */
+const state = {
+  trades: [],
+  loaded: false,
+  renderedOnce: false,
+  known: new Set(),
+  knownPairs: new Set(),
+  view: 'list',          // list | detail | form
+  selected: null,        // {type:'pair', key} | {type:'country', name}
+  teacher: false,
+  k: 1,
+  myIds: new Set((() => { try { return JSON.parse(ls.get('myTradeIds', '[]')); } catch(e){ return []; } })()),
+  form: { student: ls.get('myName', ''), a: '', b: '', aToB: '', bToA: '', reason: '' },
+  pairs: new Map()
+};
+
+function groupPairs(){
+  const m = new Map();
+  for (const t of state.trades){
+    if (!C[t.a] || !C[t.b] || t.a === t.b) continue;
+    const [p, q] = [t.a, t.b].sort((x, y) => x.localeCompare(y, 'ko'));
+    const key = p + '|' + q;
+    if (!m.has(key)) m.set(key, {key, p, q, entries: []});
+    m.get(key).entries.push(t);
+  }
+  m.forEach(g => g.entries.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0)));
+  return m;
+}
+
+/* ---------- 지도 ---------- */
+const W = 1000, H = 500;
+const svg = d3.select('#map');
+const projection = d3.geoNaturalEarth1().fitExtent([[6, 6], [W - 6, H - 6]], {type: 'Sphere'});
+const geoPath = d3.geoPath(projection);
+const root = svg.append('g');
+root.append('path').attr('class', 'sea').attr('d', geoPath({type: 'Sphere'}));
+root.append('path').attr('class', 'grat').attr('d', geoPath(d3.geoGraticule10()));
+const landG = root.append('g');
+root.append('path').attr('class', 'sphere-edge').attr('d', geoPath({type: 'Sphere'}));
+const linesG = root.append('g');
+const previewG = root.append('g');
+const nodesG = root.append('g');
+const labelsG = root.append('g');
+
+const zoom = d3.zoom()
+  .scaleExtent([1, 10])
+  .translateExtent([[0, 0], [W, H]])
+  .on('zoom', e => {
+    root.attr('transform', e.transform);
+    state.k = e.transform.k;
+    applyScale();
+    renderPreview();
+  });
+svg.call(zoom);
+$('zin').onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1.7);
+$('zout').onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.7);
+$('zreset').onclick = () => svg.transition().duration(350).call(zoom.transform, d3.zoomIdentity);
+
+d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(world => {
+  const feats = topojson.feature(world, world.objects.countries).features.filter(f => f.id !== '010');
+  landG.selectAll('path').data(feats).join('path').attr('class', 'land').attr('d', geoPath);
+}).catch(() => { $('mapMsg').style.display = 'block'; });
+
+function project(name){ return projection([C[name].lon, C[name].lat]); }
+
+function curve(p, q, bend){
+  const [x1, y1] = project(p), [x2, y2] = project(q);
+  const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+  const dx = x2 - x1, dy = y2 - y1;
+  const dist = Math.hypot(dx, dy) || 1;
+  let nx = dy / dist, ny = -dx / dist;
+  if (ny > 0){ nx = -nx; ny = -ny; }
+  const off = dist * (bend || 0.2);
+  return `M${x1},${y1} Q${mx + nx * off},${my + ny * off} ${x2},${y2}`;
+}
+
+function isActivePair(g){
+  const s = state.selected;
+  if (!s) return null;
+  if (s.type === 'pair') return g.key === s.key;
+  return g.p === s.name || g.q === s.name;
+}
+
+function renderMap(){
+  const pairs = state.pairs = groupPairs();
+  linesG.selectAll('*').remove();
+  nodesG.selectAll('*').remove();
+  labelsG.selectAll('*').remove();
+
+  const used = new Set();
+  pairs.forEach(g => { used.add(g.p); used.add(g.q); });
+
+  pairs.forEach(g => {
+    const d = curve(g.p, g.q);
+    const act = isActivePair(g);
+    const isNew = state.renderedOnce && !state.knownPairs.has(g.key);
+    const route = linesG.append('path').datum(g)
+      .attr('class', 'route' + (act === true ? ' active' : act === false ? ' dim' : ''))
+      .attr('d', d)
+      .style('stroke', colorFor(g.key));
+    if (isNew){
+      const len = route.node().getTotalLength();
+      route.style('--len', len).classed('draw', true);
+    }
+    linesG.append('path').datum(g).attr('class', 'hit').attr('d', d)
+      .on('mouseenter', () => route.classed('hover', true))
+      .on('mouseleave', () => route.classed('hover', false))
+      .on('click', () => select({type: 'pair', key: g.key}))
+      .append('title').text(`${g.p} ↔ ${g.q} (${g.entries.length}건)`);
+  });
+
+  const s = state.selected;
+  used.forEach(name => {
+    const [x, y] = project(name);
+    const on = s && ((s.type === 'country' && s.name === name) ||
+      (s.type === 'pair' && s.key.split('|').includes(name)));
+    const dim = s && !on;
+    nodesG.append('circle').datum({name, x, y})
+      .attr('class', 'node' + (on ? ' active' : '') + (dim ? ' dim' : ''))
+      .attr('cx', x).attr('cy', y)
+      .on('click', () => select({type: 'country', name}))
+      .append('title').text(name);
+    labelsG.append('text').datum({name, x, y})
+      .attr('class', 'lbl' + (dim ? ' dim' : ''))
+      .text(name);
+  });
+
+  state.knownPairs = new Set(pairs.keys());
+  if (state.loaded) state.renderedOnce = true;
+  applyScale();
+  renderPreview();
+}
+
+function applyScale(){
+  const k = state.k;
+  linesG.selectAll('.route').attr('stroke-width', g => (1.8 + Math.min(g.entries.length - 1, 4) * 0.9) / k);
+  linesG.selectAll('.hit').attr('stroke-width', 16 / k);
+  nodesG.selectAll('.node').attr('r', 5 / k).attr('stroke-width', 1.6 / k);
+  labelsG.selectAll('.lbl')
+    .attr('x', d => d.x + 7 / k).attr('y', d => d.y - 6 / k)
+    .attr('font-size', 12 / k).attr('stroke-width', 3 / k);
+}
+
+function renderPreview(){
+  previewG.selectAll('*').remove();
+  if (state.view !== 'form') return;
+  const {a, b} = state.form;
+  const k = state.k;
+  if (a && b && a !== b){
+    previewG.append('path').attr('class', 'preview-line').attr('d', curve(a, b))
+      .attr('stroke-width', 2 / k).attr('stroke-dasharray', `${6 / k} ${5 / k}`);
+  }
+  [a, b].forEach(n => {
+    if (!n || !C[n]) return;
+    const [x, y] = project(n);
+    previewG.append('circle').attr('class', 'preview-dot pulse').attr('cx', x).attr('cy', y)
+      .attr('r', 9 / k).attr('stroke-width', 1.6 / k);
+    previewG.append('text').attr('class', 'lbl').attr('x', x + 8 / k).attr('y', y - 8 / k)
+      .attr('font-size', 12 / k).attr('stroke-width', 3 / k).text(n);
+  });
+}
+
+/* ---------- 선택 / 화면 전환 ---------- */
+function select(sel){
+  state.selected = sel;
+  state.view = 'detail';
+  renderMap();
+  renderPanel();
+}
+function goView(view){
+  state.view = view;
+  if (view !== 'detail') state.selected = null;
+  renderMap();
+  renderPanel();
+}
+
+/* ---------- 패널 ---------- */
+const body = $('panelBody');
+
+function pairRow(g){
+  const names = [...new Set(g.entries.map(e => e.student))];
+  const shown = names.slice(0, 3).join(', ') + (names.length > 3 ? ` 외 ${names.length - 3}명` : '');
+  return h('button', {class: 'row', type: 'button', onclick: () => select({type: 'pair', key: g.key})},
+    h('i', {class: 'swatch', style: `background:${colorFor(g.key)}`}),
+    h('div', {},
+      h('div', {class: 't'}, `${g.p} ↔ ${g.q}`),
+      h('div', {class: 's'}, `${shown} · ${g.entries.length}건`)));
+}
+
+function canDelete(t){ return state.teacher || state.myIds.has(t.id); }
+
+function removeTrade(t){
+  if (!confirm(`'${t.a} ↔ ${t.b}' 조사를 지울까요?`)) return;
+  Promise.resolve(store.remove(t.id)).catch(() => toast('지우지 못했어요.'));
+}
+
+function entryCard(t){
+  return h('div', {class: 'entry'},
+    h('div', {class: 'who'},
+      h('div', {}, `${t.student} `, h('span', {}, fmtDate(t.createdAt))),
+      canDelete(t) ? h('button', {class: 'del', type: 'button', onclick: () => removeTrade(t)}, '지우기') : null),
+    h('div', {class: 'flow'}, h('div', {class: 'h'}, `${t.a} → ${t.b} 수출품`), chips(t.aToB)),
+    h('div', {class: 'flow'}, h('div', {class: 'h'}, `${t.b} → ${t.a} 수출품`), chips(t.bToA, 'b')),
+    t.reason ? h('div', {class: 'reason'}, t.reason) : null);
+}
+
+function renderPanel(){
+  $('tabList').setAttribute('aria-selected', state.view !== 'form');
+  $('tabForm').setAttribute('aria-selected', state.view === 'form');
+  body.replaceChildren();
+  if (state.view === 'form') return renderForm();
+  if (state.view === 'detail' && state.selected) return renderDetail();
+  renderList();
+}
+
+function renderList(){
+  if (store.mode === 'demo'){
+    body.append(h('div', {class: 'notice'}, '체험 모드예요. 이 컴퓨터에서만 저장돼요. 선생님이 Firebase 설정을 넣으면 반 친구들과 실시간으로 공유돼요.'));
+  }
+  const students = new Set(state.trades.map(t => (t.student || '').trim()).filter(Boolean)).size;
+  const pairs = [...state.pairs.values()].sort((x, y) =>
+    Math.max(...y.entries.map(e => e.createdAt || 0)) - Math.max(...x.entries.map(e => e.createdAt || 0)));
+  body.append(h('h2', {}, '우리 반이 찾은 무역 관계'));
+  body.append(h('p', {class: 'small'}, `${pairs.length}개의 항로 · ${state.trades.length}건의 조사`));
+  body.append(h('div', {class: 'progress', 'aria-hidden': 'true'}, h('i', {style: `width:${Math.min(100, students / CLASS_SIZE * 100)}%`})));
+  if (!pairs.length){
+    body.append(h('div', {class: 'empty'},
+      h('p', {style: 'margin:0 0 10px'}, '아직 등록된 조사가 없어요. 첫 번째 항로를 그어 보세요!'),
+      h('button', {class: 'submit', style: 'margin-top:0', type: 'button', onclick: () => goView('form')}, '조사 등록하러 가기')));
+    return;
+  }
+  pairs.forEach(g => body.append(pairRow(g)));
+}
+
+function renderDetail(){
+  const s = state.selected;
+  body.append(h('button', {class: 'back', type: 'button', onclick: () => goView('list')}, '← 목록으로'));
+  if (s.type === 'pair'){
+    const g = state.pairs.get(s.key);
+    if (!g){ state.selected = null; state.view = 'list'; return renderPanel(); }
+    body.append(h('h2', {}, `${g.p} ↔ ${g.q}`));
+    body.append(h('p', {class: 'small'}, `${g.entries.length}명의 친구가 조사했어요`));
+    g.entries.forEach(t => body.append(entryCard(t)));
+  } else {
+    const list = [...state.pairs.values()].filter(g => g.p === s.name || g.q === s.name);
+    if (!list.length){ state.selected = null; state.view = 'list'; return renderPanel(); }
+    body.append(h('h2', {}, s.name));
+    body.append(h('p', {class: 'small'}, `${s.name}와(과) 연결된 무역 항로 ${list.length}개`));
+    list.forEach(g => body.append(pairRow(g)));
+  }
+}
+
+function countrySelect(id, value){
+  const sel = h('select', {id, required: 'required'}, h('option', {value: ''}, '나라를 고르세요'));
+  Object.entries(CONT).forEach(([code, label]) => {
+    const og = h('optgroup', {label});
+    COUNTRY_LIST.filter(c => c[3] === code).forEach(c => og.append(h('option', {value: c[0]}, c[0])));
+    sel.append(og);
+  });
+  sel.value = value;
+  return sel;
+}
+
+function renderForm(){
+  const f = state.form;
+  const nameIn = h('input', {id: 'f-name', type: 'text', maxlength: '10', placeholder: '예) 김하늘', autocomplete: 'off', value: f.student});
+  const selA = countrySelect('f-a', f.a);
+  const selB = countrySelect('f-b', f.b);
+  const lab1 = h('label', {for: 'f-ab'});
+  const lab2 = h('label', {for: 'f-ba'});
+  const inAB = h('input', {id: 'f-ab', type: 'text', maxlength: '80', placeholder: '예) 반도체, 자동차, 스마트폰', autocomplete: 'off', value: f.aToB});
+  const inBA = h('input', {id: 'f-ba', type: 'text', maxlength: '80', placeholder: '예) 철광석, 석탄, 소고기', autocomplete: 'off', value: f.bToA});
+  const reason = h('textarea', {id: 'f-reason', maxlength: '300', placeholder: '예) 호주는 땅이 넓고 광물이 많아서 철광석을 많이 팔고, 우리나라는 공장이 많아서 철광석이 꼭 필요해요.'}, f.reason);
+  const err = h('div', {class: 'err', role: 'alert', style: 'display:none'});
+
+  const syncLabels = () => {
+    lab1.textContent = `${f.a || '나라1'} → ${f.b || '나라2'} 수출품`;
+    lab2.textContent = `${f.b || '나라2'} → ${f.a || '나라1'} 수출품`;
+  };
+  syncLabels();
+
+  nameIn.oninput = () => { f.student = nameIn.value; };
+  selA.onchange = () => { f.a = selA.value; syncLabels(); renderPreview(); };
+  selB.onchange = () => { f.b = selB.value; syncLabels(); renderPreview(); };
+  inAB.oninput = () => { f.aToB = inAB.value; };
+  inBA.oninput = () => { f.bToA = inBA.value; };
+  reason.oninput = () => { f.reason = reason.value; };
+
+  const form = h('form', {novalidate: 'novalidate', onsubmit: ev => {
+    ev.preventDefault();
+    const msgs = [];
+    if (!f.student.trim()) msgs.push('이름을 적어 주세요.');
+    if (!f.a || !f.b) msgs.push('두 나라를 모두 골라 주세요.');
+    else if (f.a === f.b) msgs.push('서로 다른 두 나라를 골라야 해요.');
+    if (!f.aToB.trim() && !f.bToA.trim() && !f.reason.trim()) msgs.push('수출품이나 알게 된 점을 하나 이상 적어 주세요.');
+    if (msgs.length){ err.textContent = msgs.join(' '); err.style.display = 'block'; return; }
+
+    const t = {
+      student: f.student.trim(), a: f.a, b: f.b,
+      aToB: f.aToB.trim(), bToA: f.bToA.trim(), reason: f.reason.trim(),
+      createdAt: Date.now()
+    };
+    const id = store.add(t);
+    state.myIds.add(id);
+    ls.set('myTradeIds', JSON.stringify([...state.myIds]));
+    ls.set('myName', t.student);
+    Object.assign(state.form, {a: '', b: '', aToB: '', bToA: '', reason: ''});
+    toast(`${t.a} ↔ ${t.b} 항로를 등록했어요!`);
+    const key = [t.a, t.b].sort((x, y) => x.localeCompare(y, 'ko')).join('|');
+    state.selected = {type: 'pair', key};
+    state.view = 'detail';
+    renderMap();
+    renderPanel();
+  }},
+    h('label', {for: 'f-name', style: 'margin-top:0'}, '내 이름'),
+    nameIn,
+    h('label', {for: 'f-a'}, '조사한 두 나라'),
+    h('div', {class: 'pair'}, selA, h('span', {class: 'x', 'aria-hidden': 'true'}, '↔'), selB),
+    lab1, h('div', {class: 'hint2'}, '여러 개는 쉼표(,)로 나누어 적어요.'), inAB,
+    lab2, inBA,
+    h('label', {for: 'f-reason'}, '알게 된 점'),
+    h('div', {class: 'hint2'}, '두 나라가 왜 서로 물건을 사고파는지 적어 보세요.'),
+    reason,
+    err,
+    h('button', {class: 'submit', type: 'submit'}, '지도에 등록하기'));
+
+  body.append(h('h2', {}, '내가 조사한 무역 관계'));
+  body.append(h('p', {class: 'small'}, '나라를 고르면 지도에 미리 표시돼요.'));
+  body.append(form);
+}
+
+/* ---------- 탭 / 교사용 ---------- */
+$('tabList').onclick = () => goView('list');
+$('tabForm').onclick = () => goView('form');
+$('teacherBtn').onclick = () => {
+  const btn = $('teacherBtn');
+  if (state.teacher){
+    state.teacher = false;
+    btn.classList.remove('on'); btn.textContent = '교사용';
+  } else {
+    const pw = prompt('교사용 비밀번호를 입력하세요.');
+    if (pw === null) return;
+    if (pw !== TEACHER_PASSWORD){ toast('비밀번호가 달라요.'); return; }
+    state.teacher = true;
+    btn.classList.add('on'); btn.textContent = '교사용 켜짐';
+    toast('교사용 모드: 모든 조사를 지울 수 있어요.');
+  }
+  if (state.view !== 'form') renderPanel();
+};
+
+/* ---------- 실시간 수신 ---------- */
+function updateCount(){
+  const n = new Set(state.trades.map(t => (t.student || '').trim()).filter(Boolean)).size;
+  $('count').textContent = `조사 완료 ${n} / ${CLASS_SIZE}명`;
+}
+
+store.listen(list => {
+  if (state.loaded){
+    list.filter(t => !state.known.has(t.id) && !state.myIds.has(t.id)).forEach(t => {
+      toast(`${t.student} 친구가 ${t.a} ↔ ${t.b} 항로를 등록했어요!`);
+    });
+  }
+  state.known = new Set(list.map(t => t.id));
+  state.trades = list;
+  state.loaded = true;
+  updateCount();
+  renderMap();
+  if (state.view !== 'form') renderPanel();   // 입력 중인 내용이 지워지지 않도록
+});
+
+renderMap();
+renderPanel();
+</script>
+</body>
+</html>
